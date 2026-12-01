@@ -833,6 +833,31 @@ async function createBotSocket(authDir) {
             logger
         });
 
+        // Corrige ACK de eventos <status> ausentes no Baileys rc14.
+        ZuckerBotSock.ws.on('CB:status', async (node) => {
+            try {
+                const attrs = node?.attrs || {};
+                if (!attrs.id || !attrs.from) return;
+
+                const ackAttrs = {
+                    id: attrs.id,
+                    to: attrs.from,
+                    class: 'status'
+                };
+
+                for (const key of ['type', 'participant', 'recipient']) {
+                    if (attrs[key]) ackAttrs[key] = attrs[key];
+                }
+
+                await ZuckerBotSock.sendNode({
+                    tag: 'ack',
+                    attrs: ackAttrs
+                });
+            } catch (error) {
+                console.error('[STATUS ACK] Falha ao confirmar status:', error);
+            }
+        });
+
         // O pareamento por número agora é solicitado pelo painel ZuckerBots.
         panel.startRuntime(ZuckerBotSock, authDir);
 
