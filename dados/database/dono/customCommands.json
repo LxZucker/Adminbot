@@ -1,0 +1,11 @@
+[
+  {
+    "id": "mx49294mxux2f1",
+    "type": "reply",
+    "command": "oi",
+    "response": "Funfa",
+    "intervalMs": 1000,
+    "permission": "owner",
+    "repeatCount": 1
+  }
+]

@@ -1,0 +1,18 @@
+{
+  "botPvEnabled": true,
+  "botGpEnabled": false,
+  "pvUnknownMessage": "",
+  "gpUnknownMessage": "",
+  "pvOwnerCooldown": 1,
+  "pvUserCooldown": 1,
+  "gpOwnerCooldown": 1,
+  "gpUserCooldown": 1,
+  "gpAllGroups": false,
+  "gpSelectedGroups": [],
+  "autoReplyEnabled": false,
+  "autoReplyMessage": "",
+  "autoReplyMode": "manual",
+  "autoReplyCommand": "",
+  "autoReplyCooldownMinutes": 60,
+  "autoReplyExcludedNumbers": []
+}
