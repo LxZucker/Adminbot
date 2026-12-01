@@ -125,59 +125,98 @@ export async function listAccounts() {
   return Array.isArray(result.accounts) ? result.accounts : [];
 }
 
+function assertUserId(userId) {
+  const id = String(userId || "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) {
+    throw new Error(
+      `ID da conta inválido (esperado UUID). Recebido: "${id || "(vazio)"}"`
+    );
+  }
+  return id;
+}
+
 export async function setValidity(userId, days, type = "paid") {
-  if (!userId) throw new Error("userId obrigatório");
-  const daysNum = Number(days);
-  if (!Number.isFinite(daysNum) || daysNum <= 0) {
-    throw new Error("Quantidade de dias inválida");
+  const id = assertUserId(userId);
+  const daysNum = Math.floor(Number(days));
+  if (!Number.isInteger(daysNum) || daysNum < 1 || daysNum > 3650) {
+    throw new Error("Quantidade de dias inválida (1 a 3650)");
   }
 
-  // Calcula a nova data de validade (a partir de agora ou da atual se ainda válida)
-  const accounts = await listAccounts();
-  const account = accounts.find((a) => String(a.user_id) === String(userId) || String(a.id) === String(userId));
-  let base = Date.now();
-  if (account && account.valid_until) {
-    const current = new Date(account.valid_until).getTime();
-    if (current > base) base = current;
-  }
-
-  const validUntil = new Date(base + daysNum * 24 * 60 * 60 * 1000).toISOString();
-
+  // A API admin calcula a nova data sozinha — manda userId + days
   return adminRequest("set_validity", "POST", {
-    user_id: userId,
-    valid_until: validUntil,
-    validity_type: type
+    userId: id,
+    days: daysNum
   });
 }
 
 export async function suspendUser(userId, minutes, reason = "") {
-  if (!userId) throw new Error("userId obrigatório");
-  const mins = Number(minutes);
-  if (!Number.isFinite(mins) || mins <= 0) {
-    throw new Error("Minutos de suspensão inválidos");
+  const id = assertUserId(userId);
+  const mins = Math.floor(Number(minutes));
+  if (!Number.isInteger(mins) || mins < 1 || mins > 43200) {
+    throw new Error("Minutos de suspensão inválidos (1 a 43200)");
   }
+  const why = String(reason || "Suspenso via bot admin").trim().slice(0, 500);
+  if (!why) throw new Error("Informe o motivo da suspensão.");
+
   return adminRequest("suspend_user", "POST", {
-    user_id: userId,
+    userId: id,
     minutes: mins,
-    reason: String(reason || "Suspenso via bot admin").slice(0, 300)
+    reason: why
   });
 }
 
 export async function unsuspendUser(userId) {
-  if (!userId) throw new Error("userId obrigatório");
-  return adminRequest("unsuspend_user", "POST", { user_id: userId });
+  const id = assertUserId(userId);
+  return adminRequest("unsuspend_user", "POST", { userId: id });
 }
 
 export async function deleteAccount(userId) {
-  if (!userId) throw new Error("userId obrigatório");
-  return adminRequest("delete_account", "POST", { user_id: userId });
+  const id = assertUserId(userId);
+  return adminRequest("delete_account", "POST", { userId: id });
 }
 
-export async function forceUnlinkDevice(deviceIdOrUserId) {
-  return adminRequest("force_unlink_device", "POST", {
-    device_id: deviceIdOrUserId,
-    user_id: deviceIdOrUserId
-  });
+/** Desvincula todos os devices da conta (ou um device específico). */
+export async function forceUnlinkDevice(userId, deviceId = null) {
+  const uid = assertUserId(userId);
+
+  if (deviceId) {
+    const did = assertUserId(deviceId);
+    return adminRequest("force_unlink_device", "POST", {
+      userId: uid,
+      deviceId: did
+    });
+  }
+
+  // Sem deviceId: desvincula todos os devices dessa conta
+  const devices = await listDevices();
+  const owned = devices.filter((d) => String(d.user_id) === uid);
+  if (!owned.length) {
+    throw new Error("Nenhum dispositivo encontrado para esta conta.");
+  }
+
+  const results = [];
+  for (const d of owned) {
+    const did = String(d.id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(did)) continue;
+    try {
+      const r = await adminRequest("force_unlink_device", "POST", {
+        userId: uid,
+        deviceId: did
+      });
+      results.push({ deviceId: did, ok: true, r });
+    } catch (e) {
+      results.push({ deviceId: did, ok: false, error: e.message });
+    }
+  }
+
+  const ok = results.filter((x) => x.ok).length;
+  if (!ok) {
+    throw new Error(
+      results.map((x) => x.error).filter(Boolean).join("; ") ||
+        "Falha ao desvincular dispositivos."
+    );
+  }
+  return { success: true, unlinked: ok, total: results.length, results };
 }
 
 /** Normaliza número BR: remove não-dígitos e gera variações (com/sem 55). */
