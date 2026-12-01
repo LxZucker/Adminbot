@@ -966,7 +966,18 @@ if (!info || !info.message || !info.key?.remoteJid) {
                 }
             }
             if (connection === 'close') {
-                const reason = new Boom(lastDisconnect?.error)?.output?.statusCode;
+                const disconnectError = lastDisconnect?.error;
+                const disconnectBoom = disconnectError ? new Boom(disconnectError) : null;
+                const reason = disconnectBoom?.output?.statusCode;
+
+                console.error('[WHATSAPP DISCONNECT DETAILS]', {
+                    name: disconnectError?.name,
+                    message: disconnectError?.message,
+                    stack: disconnectError?.stack,
+                    statusCode: disconnectBoom?.output?.statusCode,
+                    payload: disconnectBoom?.output?.payload,
+                    data: disconnectBoom?.data
+                });
                 const reasonMessage = {
                     [DisconnectReason.loggedOut]: 'Deslogado do WhatsApp',
                     401: 'Sessão expirada',
