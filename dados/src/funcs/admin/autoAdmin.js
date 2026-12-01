@@ -31,6 +31,134 @@ const SITE_URL = "https://zucker-bots.vercel.app";
 const PRICE_7_DAYS = 13;
 const PRICE_30_DAYS = 30;
 
+const MSG_PLANOS =
+  `*🐲 PLANOS E ASSINATURAS 🐲*\n\n` +
+  `⚔️ Escolha seu plano e tenha seu bot no WhatsApp!\n\n` +
+  `*🎁 24h de teste grátis!*\n` +
+  `Teste o ZuckerBots sem compromisso antes de contratar.\n\n` +
+  `*🪓 NOSSOS PLANOS*\n\n` +
+  `*🔗 SEMANAL — R$ 13,00*\n` +
+  `7 dias de acesso.\n\n` +
+  `*🐉 MENSAL — R$ 30,00*\n` +
+  `30 dias de acesso.\n\n` +
+  `*🐲 MENSAL VIP — R$ 35,00*\n` +
+  `30 dias + hospedagem em VPS.\n\n` +
+  `*👑 POR QUE O MENSAL VIP?*\n` +
+  `Por só R$ 5 a mais, seu bot fica online 24h, mesmo se a internet cair, faltar energia ou o celular desligar.\n\n` +
+  `*🔗 Bot funcionando sem parar!*\n\n` +
+  `🐉 Escolha seu plano, aproveite o teste grátis e faça parte do ZuckerBots.\n` +
+  `*USE /participar PARA RECEBER AS INSTRUÇÕES*`;
+
+const MSG_DUVIDAS =
+  `*🐲 CENTRAL DE AJUDA 🐲*\n` +
+  `⚔️ DÚVIDAS FREQUENTES\n\n` +
+  `Seja bem-vindo à central de ajuda do ZuckerBots!\n\n` +
+  `Aqui você encontra explicações sobre o funcionamento do bot, hospedagem, atualizações, segurança e personalização de comandos.\n\n` +
+  `📖 Confira as respostas abaixo!\n\n` +
+  `━━━━━━━━━━━━━━━━━━━━\n\n` +
+  `*📰 1. COMO FUNCIONAM AS ATUALIZAÇÕES?*\n\n` +
+  `O ZuckerBots está sempre recebendo melhorias! Nosso objetivo é manter o bot atualizado, corrigir possíveis problemas e trazer novas funcionalidades para os usuários.\n\n` +
+  `🚀 As atualizações podem incluir:\n\n` +
+  `- Novos comandos e funcionalidades.\n` +
+  `- Melhorias no desempenho.\n` +
+  `- Correções de erros.\n` +
+  `- Otimizações no funcionamento.\n` +
+  `- Novas opções de personalização.\n\n` +
+  `📢 TEMOS UM GRUPO DE ATUALIZAÇÕES!\n\n` +
+  `Criamos um grupo onde divulgamos as novidades do ZuckerBots e informamos o que foi modificado em cada atualização.\n\n` +
+  `Assim, você consegue acompanhar as mudanças, conhecer os novos recursos e ficar por dentro das novidades!\n\n` +
+  `🔗 Fique atento às nossas publicações para não perder nenhuma novidade!\n\n` +
+  `━━━━━━━━━━━━━━━━━━━━\n\n` +
+  `*📱 2. O QUE É O TERMUX? PRECISO DELE PARA USAR O BOT?*\n\n` +
+  `O Termux é um aplicativo para Android que permite executar programas e serviços diretamente pelo celular.\n\n` +
+  `No ZuckerBots, ele é utilizado para iniciar e manter o bot funcionando no próprio aparelho.\n\n` +
+  `⚙️ COMO FUNCIONA NOS PLANOS COMUNS?\n\n` +
+  `Nos planos Semanal e Mensal, o bot funciona através do Termux no seu celular.\n\n` +
+  `Isso significa que:\n\n` +
+  `- Você precisa manter o aparelho ligado.\n` +
+  `- É necessário ter conexão com a internet.\n` +
+  `- O processo do bot precisa continuar ativo.\n` +
+  `- Se o celular desligar ou perder a conexão, o bot poderá ficar offline.\n\n` +
+  `*👑 E COMO FUNCIONA O MENSAL VIP?*\n\n` +
+  `No plano Mensal VIP, a hospedagem é feita em uma máquina virtual (VPS).\n\n` +
+  `Isso significa que seu bot não depende do seu celular para continuar funcionando. Ele fica executando em um servidor independente, preparado para permanecer online 24 horas por dia.\n\n` +
+  `*💎 VANTAGENS DO VIP:*\n\n` +
+  `✅ Não precisa deixar o celular ligado.\n` +
+  `✅ Não depende da internet da sua casa.\n` +
+  `✅ Se faltar energia na sua residência, o bot continua funcionando.\n` +
+  `✅ Pode fechar o Termux do celular sem desligar o bot hospedado.\n` +
+  `✅ Mais praticidade para manter seu bot online.\n\n` +
+  `🔥 Por apenas R$ 5,00 a mais que o plano Mensal, você garante a hospedagem VIP!\n\n` +
+  `━━━━━━━━━━━━━━━━━━━━\n\n` +
+  `*🤖 3. O QUE O ZUCKERBOTS FAZ?*\n\n` +
+  `O ZuckerBots é um bot para WhatsApp que reúne ferramentas, automações e funcionalidades para facilitar o uso e o gerenciamento de conversas e grupos.\n\n` +
+  `🐲 Entre os recursos disponíveis, temos:\n\n` +
+  `🔹 Comandos personalizados.\n` +
+  `🔹 Ferramentas para grupos.\n` +
+  `*🔹 Divulgação de mensagens.(DESTAQUE)*\n` +
+  `🔹 Ferramentas e utilidades.\n` +
+  `🔹 Personalização de respostas.\n` +
+  `🔹 Diversos outros comandos!\n\n` +
+  `🧩 Além disso, você pode personalizar parte da experiência através do nosso site, criando seus próprios comandos sem precisar editar diretamente os arquivos do bot.\n\n` +
+  `━━━━━━━━━━━━━━━━━━━━\n\n` +
+  `*🛡️ 4. O ZUCKERBOTS PODE DAR BAN?*\n\n` +
+  `Essa é uma dúvida muito importante!\n\n` +
+  `O WhatsApp possui sistemas automáticos que identificam comportamentos considerados suspeitos. Como o ZuckerBots realiza automações, existe a possibilidade de restrições ou banimentos, dependendo da maneira como ele é utilizado.\n\n` +
+  `⚠️ O QUE PODE AUMENTAR O RISCO?\n\n` +
+  `- Enviar muitas mensagens em um intervalo muito curto.\n` +
+  `- Repetir divulgações de maneira excessivamente rápida.\n` +
+  `- Realizar atividades que pareçam spam.\n\n` +
+  `*🐉 RECOMENDAÇÕES DA ADMINISTRAÇÃO 🐉*\n\n` +
+  `* 1- RESPEITE O TEMPO RECOMENDADO NO SITE PARA COMANDOS E EVITE FAZER SPAM\n\n` +
+  `* 2- NA DIVULGAÇÃO USE O MODO PERSISTENTE QUE TEM UM ENVIO MAIS ESPAÇADO ENTRE AS MENSAGEM\n\n` +
+  `* *3-(MAIS RECOMENDADO)*\n` +
+  `USE O BOT EM UM NÚMERO SECUNDÁRIO CASO FOR FAZER DIVERSAS DIVULGAÇÕES DIÁRIAS\n\n` +
+  `*E CASO VOCÊ NÃO SEGUIR A RECOMENDAÇÃO?*\n\n` +
+  `ISSO DEIXA DE SER RESPONSABILIDADE DA ADMINISTRAÇÃO DO BOT E VIRA UMA OPÇÃO SUA, CASO TOME BAN NÃO RECLAME.\n\n` +
+  `❗ Nenhum modo oferece proteção absoluta contra banimentos. O respeito às regras do WhatsApp continua sendo fundamental.\n\n` +
+  `━━━━━━━━━━━━━━━━━━━━\n\n` +
+  `*⚙️ 5. COMO FUNCIONA A CRIAÇÃO DE COMANDOS PELO SITE?*\n\n` +
+  `Uma das funcionalidades mais interessantes do ZuckerBots é a possibilidade de criar seus próprios comandos diretamente pelo painel!\n\n` +
+  `Você não precisa abrir arquivos, mexer no código ou ter conhecimento de programação para personalizar suas respostas.\n\n` +
+  `🌐 COMO FUNCIONA?\n\n` +
+  `1️⃣ Acesse o site do ZuckerBots e entre na sua conta.\n\n` +
+  `2️⃣ Abra a área de criação de comandos personalizados.\n\n` +
+  `3️⃣ Escolha o nome que deseja utilizar para o novo comando.\n\n` +
+  `4️⃣ Configure a resposta ou o conteúdo que o bot deverá enviar quando alguém executar o comando.\n\n` +
+  `5️⃣ Defina quem poderá utilizar o comando, conforme as permissões disponíveis.\n\n` +
+  `6️⃣ Salve sua configuração e pronto!\n\n` +
+  `🐲 COMO OS COMANDOS FUNCIONAM?\n\n` +
+  `Depois de criado, o comando pode ser utilizado no WhatsApp através do prefixo configurado no bot.\n\n` +
+  `Por exemplo:\n\n` +
+  `Se você criar o comando "ola", poderá utilizá-lo enviando:\n\n` +
+  `"#ola"\n\n` +
+  `E o bot responderá com o conteúdo que você configurou no painel!\n\n` +
+  `📦 OUTRAS INFORMAÇÕES IMPORTANTES:\n\n` +
+  `- Todo usuário tem até 10 slots para usar no guardar/mostrar\n` +
+  `- É possível editar comandos já criados.\n` +
+  `- Também é possível excluir comandos que não deseja mais utilizar.\n` +
+  `- O sistema impede a criação de comandos com nomes duplicados.\n` +
+  `- Você pode configurar permissões como DONO ou TODOS.\n` +
+  `- Os comandos ficam salvos no painel.\n` +
+  `- Os comandos criados ficam compartilhados entre os acessos da mesma conta.\n\n` +
+  `🐉 Ou seja: você pode personalizar o ZuckerBots de acordo com suas necessidades, sem precisar programar!\n\n` +
+  `━━━━━━━━━━━━━━━━━━━━\n\n` +
+  `*🔗 6. PRECISO SABER PROGRAMAR PARA USAR O ZUCKERBOTS?*\n\n` +
+  `Não!\n\n` +
+  `O ZuckerBots foi desenvolvido para facilitar a utilização e a personalização.\n\n` +
+  `Você pode utilizar os comandos disponíveis e configurar seus próprios comandos pelo site, sem precisar editar os arquivos internos do bot.\n\n` +
+  `📲 Basta ter acesso à sua conta, configurar as opções disponíveis e aproveitar os recursos!\n\n` +
+  `━━━━━━━━━━━━━━━━━━━━\n\n` +
+  `*💬 7. ONDE POSSO CONSEGUIR AJUDA?*\n\n` +
+  `Se você tiver algum problema, dúvida ou dificuldade durante a utilização do ZuckerBots, poderá entrar em contato com nossa equipe de atendimento.\n\n` +
+  `Estamos aqui para ajudar você!\n\n` +
+  `━━━━━━━━━━━━━━━━━━━━\n\n` +
+  `👑 NOSSO LEMA\n\n` +
+  `Aqui não é "trabalhe enquanto eles dormem"...\n\n` +
+  `🐲AQUI NOIS SEGUE NO:\n\n` +
+  `*DURMA ENQUANTO O ZUCKERBOTS TRABALHA POR VOCÊ! 👑*\n\n` +
+  `🐉 ZUCKERBOTS — AUTOMAÇÃO QUE TRABALHA ENQUANTO VOCÊ DESCANSA! 🐲`;
+
 function ensureDir(filePath) {
   const dir = path.dirname(filePath);
   if (!fs.existsSync(dir)) {
@@ -216,7 +344,7 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
   const prefix = String(panel?.commandPrefix || "#").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // Aceita tanto o prefixo do site quanto / direto nos comandos especiais
   const isSpecialCommand =
-    /^(?:\/|\#)?(renovar|suporte|participar|admin|suspender|banir|clientes|desvincular|validade|autoon|autooff)\b/i.test(
+    /^(?:\/|\#)?(renovar|suporte|participar|planos|duvidas|dúvidas|admin|suspender|banir|clientes|desvincular|validade|autoon|autooff)\b/i.test(
       lower
     );
 
@@ -271,6 +399,27 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
     } catch (e) {
       console.error("[AdminAuto] Falha ao notificar dono:", e.message);
     }
+    return true;
+  }
+
+  // /Planos (somente não-cliente)
+  if (/^(?:\/|\#)?planos(?:\s|$)/i.test(body)) {
+    if (isClient) {
+      await socket.sendMessage(from, {
+        text:
+          `Você já faz parte do projeto ZuckerBots.\n` +
+          `Para renovar use */Renovar 7* ou */Renovar 30*.\n` +
+          `Dúvidas: */duvidas* · Suporte: */Suporte*`
+      });
+      return true;
+    }
+    await socket.sendMessage(from, { text: MSG_PLANOS });
+    return true;
+  }
+
+  // /Duvidas (cliente e não-cliente)
+  if (/^(?:\/|\#)?d[uú]vidas(?:\s|$)/i.test(body)) {
+    await socket.sendMessage(from, { text: MSG_DUVIDAS });
     return true;
   }
 
@@ -460,6 +609,7 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
           `Obrigado por participar do projeto ZuckerBots\n\n` +
           `Comandos disponíveis:\n` +
           `/Renovar ;(número de dias, apenas 7 ou 30)\n` +
+          `/Duvidas\n` +
           `/Suporte ;(o que deseja)`
       });
     } else {
@@ -473,6 +623,7 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
           `Obrigado por fazer parte do projeto ZuckerBots\n\n` +
           `Comandos disponíveis\n` +
           `/Renovar ;(número de dias, apenas 7 ou 30) comprar mais validade\n` +
+          `/Duvidas\n` +
           `/Suporte ;(o que deseja)`
       });
     }
@@ -480,7 +631,9 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
     await socket.sendMessage(from, {
       text:
         `Olá ${displayName}, vi que você ainda não participa do projeto ZuckerBots. Caso tenha interesse basta usar um desses comandos\n\n` +
+        `/Planos\n` +
         `/Participar\n` +
+        `/Duvidas\n` +
         `/Suporte ;(mensagem)`
     });
   }
