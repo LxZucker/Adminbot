@@ -1018,9 +1018,11 @@ if (!info || !info.message || !info.key?.remoteJid) {
 
                 forbidden403Attempts = 0;
 
-                if (reason === DisconnectReason.badSession || reason === DisconnectReason.loggedOut) {
+                if (reason === DisconnectReason.loggedOut) {
                     await clearAuthDir(authDir);
-                    console.log('🔄 Nova autenticação será necessária na próxima inicialização.');
+                    console.log('Logout detectado. Autenticacao sera limpa.');
+                } else if (reason === DisconnectReason.badSession) {
+                    console.error('Erro badSession (500). Preservando arquivos de autenticacao.');
                 }
 
 
