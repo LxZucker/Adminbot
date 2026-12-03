@@ -141,6 +141,74 @@ export async function processControlTowerCommand(socket, from, body) {
     return true;
   }
 
+  if (/^\/codigovip5$/i.test(command)) {
+    try {
+      const vip = discoverVips().find(item => item.vipId === 5);
+
+      if (!vip || !vip.cwd) {
+        await socket.sendMessage(from, {
+          text: "VIP5 nao foi encontrado."
+        });
+        return true;
+      }
+
+      const activationFile = path.join(
+        vip.cwd,
+        "zuckerbots-activation.json"
+      );
+
+      if (!fs.existsSync(activationFile)) {
+        await socket.sendMessage(from, {
+          text: "VIP5 nao possui codigo de ativacao pendente."
+        });
+        return true;
+      }
+
+      const activation = JSON.parse(
+        fs.readFileSync(activationFile, "utf8")
+      );
+
+      const code = String(activation.code || "");
+      const expiresAt = Date.parse(activation.expiresAt || "");
+
+      if (
+        !/^\d{6}$/.test(code) ||
+        !Number.isFinite(expiresAt) ||
+        expiresAt <= Date.now()
+      ) {
+        try {
+          fs.unlinkSync(activationFile);
+        } catch {}
+
+        await socket.sendMessage(from, {
+          text: "O codigo de ativacao do VIP5 expirou ou e invalido."
+        });
+        return true;
+      }
+
+      const remaining = Math.max(
+        1,
+        Math.ceil((expiresAt - Date.now()) / 1000)
+      );
+
+      await socket.sendMessage(from, {
+        text: "C\u00d3DIGO DE ATIVA\u00c7\u00c3O DO VIP5\n\n" +
+          "C\u00f3digo: " + code +
+          "\nTempo restante: " + remaining + " segundos\n\n" +
+          "Digite este c\u00f3digo na \u00e1rea de ativa\u00e7\u00e3o do site."
+      });
+
+    } catch (error) {
+      console.error("[CONTROL TOWER] VIP5 activation code error:", error);
+
+      await socket.sendMessage(from, {
+        text: "Could not read the VIP5 activation code."
+      });
+    }
+
+    return true;
+  }
+
   const detailMatch = command.match(/^\/vip(\d+)$/i);
 
   if (detailMatch) {
