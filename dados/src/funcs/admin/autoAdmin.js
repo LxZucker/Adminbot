@@ -690,7 +690,7 @@ export async function processAdminCommands(socket, info, from, text, panel) {
         `*Controle dos VIPs*\n\n` +
         `*/vips*\nLista todos os VIPs e seus estados\n\n` +
         `*/vipN*\nConsulta os detalhes de um VIP. Ex: /vip3\n\n` +
-        `*/codigovip5*\nConsulta o código de ativação pendente do VIP5\n\n` +
+        `*/codigovipN*\nConsulta o código de ativação de qualquer VIP. Ex: /codigovip3\n\n` +
         `_Somente o dono pode usar. Outras pessoas não recebem resposta._`
     });
     return true;
