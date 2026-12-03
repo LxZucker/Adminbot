@@ -7,6 +7,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import * as adminApi from "./adminApi.js";
+import { processControlTowerCommand } from "./controlTower.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -341,6 +342,7 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
 
   const body = String(text || "").trim();
   const lower = body.toLowerCase();
+
   const prefix = String(panel?.commandPrefix || "#").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // Aceita tanto o prefixo do site quanto / direto nos comandos especiais
   const isSpecialCommand =
@@ -648,6 +650,13 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
 export async function processAdminCommands(socket, info, from, text, panel) {
   const body = String(text || "").trim();
   const lower = body.toLowerCase();
+
+  const controlTowerHandled = await processControlTowerCommand(
+    socket,
+    from,
+    body
+  );
+  if (controlTowerHandled) return true;
 
   // /autoon e /autooff
   if (/^(?:\/|\#)?autoon(?:\s|$)/i.test(body)) {
