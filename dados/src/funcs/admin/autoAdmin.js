@@ -687,6 +687,10 @@ export async function processAdminCommands(socket, info, from, text, panel) {
         `*/desvincular* :nome\nForça a desconexão do bot da conta\n\n` +
         `*/validade* :nome ;dias\nAdiciona dias de validade\n\n` +
         `*/autoon* / */autooff*\nLiga/desliga o atendimento automático no PV\n\n` +
+        `*Controle dos VIPs*\n\n` +
+        `*/vips*\nLista todos os VIPs e seus estados\n\n` +
+        `*/vipN*\nConsulta os detalhes de um VIP. Ex: /vip3\n\n` +
+        `*/codigovip5*\nConsulta o código de ativação pendente do VIP5\n\n` +
         `_Somente o dono pode usar. Outras pessoas não recebem resposta._`
     });
     return true;
