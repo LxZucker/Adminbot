@@ -108,26 +108,26 @@ export async function processControlTowerCommand(socket, from, body) {
       };
 
       const icons = {
-        livre: "í ½í",
-        ocupado: "¿¢í ½í",
-        adormecido: "´µâš«",
-        instÃ¡vel: "í ½í"
+        livre: "\u{1F7E2}",
+        ocupado: "\u{1F535}",
+        adormecido: "\u{1F319}",
+        inst\u00e1vel: "\u{1F7E0}"
       };
 
       const lines = vips.map(vip => {
-        counts[vip.status === "instÃ¡vel" ? "instavel" : vip.status]++;
-        return `${icons[vip.status]} *VIP${vip.vipId}* ¿ â€” ${vip.status.toUpperCase()}`;
+        counts[vip.status === "inst\u00e1vel" ? "instavel" : vip.status]++;
+        return `${icons[vip.status]} *VIP${vip.vipId}* \u2014 ${vip.status.toUpperCase()}`;
       });
 
       await socket.sendMessage(from, {
         text:
-          `í ½í *ZUCKER CONTROL TOWER*\n\n` +
-          lines.join("\n") +
-          `\n\n±‘â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”â”\n` +
-          `í ½í Livres: ${counts.livre}\n` +
-          `¿¢í ½í Ocupados: ${counts.ocupado}\n` +
-          `´µâš« Adormecidos: ${counts.adormecido}\n` +
-          `í ½í Inst¿ veis: ${counts.instavel}\n\n` +
+          `\u{1F451} *ZUCKER CONTROL TOWER*\\n\\n` +
+          lines.join("\\n") +
+          `\\n\\n${"\u2501".repeat(16)}\\n` +
+          `\u{1F7E2} Livres: ${counts.livre}\\n` +
+          `\u{1F535} Ocupados: ${counts.ocupado}\\n` +
+          `\u{1F319} Adormecidos: ${counts.adormecido}\\n` +
+          `\u{1F7E0} Inst\u00e1veis: ${counts.instavel}\\n\\n` +
           `Use */VipN* para consultar um VIP.`
       });
 
