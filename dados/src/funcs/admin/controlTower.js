@@ -44,8 +44,8 @@ function discoverVips() {
     const heartbeat = readHeartbeat(cwd);
     const pm2Status = String(proc.pm2_env?.status || "unknown");
 
-    let status = "inst√°vel";
-    let detail = "Heartbeat ausente ou inv√°lido";
+    let status = "inst\u00e1vel";
+    let detail = "Heartbeat ausente ou inv\u00e1lido";
 
     if (pm2Status !== "online") {
       status = "adormecido";
@@ -55,14 +55,14 @@ function discoverVips() {
       const age = Date.now() - heartbeatTime;
 
       if (!Number.isFinite(heartbeatTime) || age > STALE_MS) {
-        status = "inst√°vel";
+        status = "inst\u00e1vel";
         detail = "Heartbeat atrasado";
       } else if (heartbeat.whatsappConnected === true) {
         status = "ocupado";
         detail = "WhatsApp conectado";
       } else {
         status = "livre";
-        detail = "Aguardando conex√£o";
+        detail = "Aguardando conex\u00e3o";
       }
     }
 
@@ -121,13 +121,13 @@ export async function processControlTowerCommand(socket, from, body) {
 
       await socket.sendMessage(from, {
         text:
-          `\u{1F451} *ZUCKER CONTROL TOWER*\\n\\n` +
-          lines.join("\\n") +
-          `\\n\\n${"\u2501".repeat(16)}\\n` +
-          `\u{1F7E2} Livres: ${counts.livre}\\n` +
-          `\u{1F535} Ocupados: ${counts.ocupado}\\n` +
-          `\u{1F319} Adormecidos: ${counts.adormecido}\\n` +
-          `\u{1F7E0} Inst\u00e1veis: ${counts.instavel}\\n\\n` +
+          `\u{1F451} *ZUCKER CONTROL TOWER*\n\n` +
+          lines.join("\n") +
+          `\n\n${"\u2501".repeat(16)}\n` +
+          `\u{1F7E2} Livres: ${counts.livre}\n` +
+          `\u{1F535} Ocupados: ${counts.ocupado}\n` +
+          `\u{1F319} Adormecidos: ${counts.adormecido}\n` +
+          `\u{1F7E0} Inst\u00e1veis: ${counts.instavel}\n\n` +
           `Use */VipN* para consultar um VIP.`
       });
 
@@ -151,20 +151,20 @@ export async function processControlTowerCommand(socket, from, body) {
 
       if (!vip) {
         await socket.sendMessage(from, {
-          text: `VIP${vipId} n√£o foi encontrado no PM2.`
+          text: `VIP${vipId} n\u00e3o foi encontrado no PM2.`
         });
         return true;
       }
 
       await socket.sendMessage(from, {
         text:
-          `Ì†ΩÌ *ZUCKER CONTROL TOWER ±ë‚Äî VIP${vip.vipId}*\n\n` +
+          `\u{1F451} *ZUCKER CONTROL TOWER \u2014 VIP${vip.vipId}*\n\n` +
           `Estado: *${vip.status.toUpperCase()}*\n` +
           `Detalhe: ${vip.detail}\n` +
           `Processo: ${vip.name}\n` +
           `PM2 ID: ${vip.pm2Id}\n` +
-          `PID: ${vip.pid || "‚Äî"}\n` +
-          `√öltimo heartbeat: ${vip.heartbeatAt || "N√£o recebido"}`
+          `PID: ${vip.pid || "\u2014"}\n` +
+          `\u00daltimo heartbeat: ${vip.heartbeatAt || "N\u00e3o recebido"}`
       });
 
     } catch (error) {
