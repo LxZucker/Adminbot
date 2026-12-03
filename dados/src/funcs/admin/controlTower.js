@@ -74,7 +74,9 @@ function discoverVips() {
       cwd,
       status,
       detail,
-      heartbeatAt: heartbeat?.heartbeatAt || null
+      heartbeatAt: heartbeat?.heartbeatAt || null,
+      customerName: heartbeat?.customerName || null,
+      whatsappNumber: heartbeat?.whatsappNumber || null
     };
 
     const previous = found.get(vipId);
@@ -229,6 +231,8 @@ export async function processControlTowerCommand(socket, from, body) {
           `\u{1F451} *ZUCKER CONTROL TOWER \u2014 VIP${vip.vipId}*\n\n` +
           `Estado: *${vip.status.toUpperCase()}*\n` +
           `Detalhe: ${vip.detail}\n` +
+          `Cliente: ${vip.customerName || "Não identificado"}\n` +
+          `WhatsApp: ${vip.whatsappNumber || "Não conectado"}\n` +
           `Processo: ${vip.name}\n` +
           `PM2 ID: ${vip.pm2Id}\n` +
           `PID: ${vip.pid || "\u2014"}\n` +
