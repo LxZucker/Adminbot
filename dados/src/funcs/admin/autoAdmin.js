@@ -292,6 +292,38 @@ function normalizePhone(jidOrNumber) {
   return d;
 }
 
+function findHostedVip(phone, accounts) {
+  try {
+    const dirs = fs.readdirSync("/home/zucker", { withFileTypes: true });
+    const names = accounts.flatMap(a =>
+      [a.account_name, a.username].filter(Boolean).map(v => String(v).trim().toLowerCase())
+    );
+    const clean = v => {
+      let n = digitsOnly(v);
+      if (n.startsWith("55") && (n.length === 12 || n.length === 13)) n = n.slice(2);
+      return n;
+    };
+    for (const dir of dirs) {
+      if (!dir.isDirectory() || !/^zuckerbots?-vip\d*$/i.test(dir.name)) continue;
+      const file = path.join("/home/zucker", dir.name, "zucker-control-tower.json");
+      if (!fs.existsSync(file)) continue;
+      const hb = JSON.parse(fs.readFileSync(file, "utf8"));
+      const age = Date.now() - new Date(hb.heartbeatAt).getTime();
+      if (!Number.isFinite(age) || age > 300000) continue;
+      const samePhone = clean(phone) && clean(phone) === clean(hb.whatsappNumber);
+      const sameName = hb.customerName && names.includes(String(hb.customerName).trim().toLowerCase());
+      if (samePhone || sameName) {
+        const m = dir.name.match(/vip(\d+)/i);
+        return { vipId: Number(hb.vipId || (m ? m[1] : 1)) };
+      }
+    }
+  } catch (e) {
+    console.error("[AdminAuto] VIP detection:", e.message);
+  }
+  return null;
+}
+
+
 /** Número completo pra exibir/link (sempre com DDI 55 quando for BR). */
 function phoneForLink(phoneDigits) {
   let d = String(phoneDigits || "").replace(/\D/g, "");
@@ -369,6 +401,7 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
   }
 
   const isClient = clientAccounts.length > 0;
+  const hostedVip = findHostedVip(phone, clientAccounts);
   const displayName = getDisplayName(info, socket);
 
   // --- Comandos especiais ---
@@ -473,6 +506,31 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
     if (!isClient) {
       await socket.sendMessage(from, {
         text: "Este comando é exclusivo para clientes do projeto ZuckerBots. Use /Participar para se cadastrar."
+      });
+      return true;
+    }
+
+
+    if (hostedVip) {
+      const pending = readJson(PENDING_PAYMENTS_PATH, {});
+      pending[phone] = {
+        days: 30,
+        price: PRICE_VIP,
+        accounts: clientAccounts.map(a => ({
+          user_id: a.user_id || a.id,
+          name: a.account_name || a.username
+        })),
+        requestedAt: new Date().toISOString()
+      };
+      writeJson(PENDING_PAYMENTS_PATH, pending);
+      await socket.sendMessage(from, {
+        text:
+          `Renovacao Mensal VIP - R$ ${PRICE_VIP},00\n` +
+          `VIP${hostedVip.vipId} - 30 dias de hospedagem.\n\n` +
+          `Chave Pix: *${PIX_KEY}*\n\n` +
+          `Apos o pagamento, envie o PDF do comprovante nesta conversa.\n` +
+          `O recebimento e o credito continuam automaticos.\n\n` +
+          `_Qualquer tentativa de burlar resulta em ban permanente._`
       });
       return true;
     }
