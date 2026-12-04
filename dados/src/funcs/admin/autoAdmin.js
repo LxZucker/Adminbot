@@ -28,10 +28,10 @@ const PENDING_PAYMENTS_PATH = path.resolve(
 const WELCOME_COOLDOWN_MS = 2 * 60 * 60 * 1000; // 2 horas
 const COMMAND_COOLDOWN_MS = 2000; // 2 segundos entre comandos
 const PIX_KEY = "13998070090";
-const SITE_URL = "https://zucker-bots.vercel.app";
+const SITE_URL = "https://zuckerbots-api.duckdns.org:28443";
 const PRICE_7_DAYS = 13;
 const PRICE_30_DAYS = 30;
-
+const PRICE_VIP = 35;
 const MSG_PLANOS =
   `*🐲 PLANOS E ASSINATURAS 🐲*\n\n` +
   `⚔️ Escolha seu plano e tenha seu bot no WhatsApp!\n\n` +
