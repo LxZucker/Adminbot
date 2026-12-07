@@ -12,6 +12,7 @@ import axios from 'axios';
 import util from 'util';
 import PerformanceOptimizer from './utils/performanceOptimizer.js';
 import { panel } from './zucker-panel.js';
+import adminApi from './funcs/admin/adminApi.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const modules = await import('./funcs/exports.js');
@@ -830,8 +831,32 @@ async function createBotSocket(authDir) {
                 creds: state.creds,
                 keys: makeCacheableSignalKeyStore(state.keys, logger)
             },
+
             logger
         });
+
+        // Simula digitacao antes de cada mensagem enviada.
+        const originalSendMessage = ZuckerBotSock.sendMessage.bind(ZuckerBotSock);
+
+        ZuckerBotSock.sendMessage = async (jid, content, options) => {
+            const text = String(content?.text || content?.caption || "");
+            const delay = Math.min(1800, Math.max(500, text.length * 25));
+
+            try {
+                await ZuckerBotSock.sendPresenceUpdate("composing", jid);
+                await new Promise(resolve => setTimeout(resolve, delay));
+            } catch (error) {
+                console.log("[DIGITANDO] Presenca indisponivel:", error.message);
+            }
+
+            try {
+                return await originalSendMessage(jid, content, options);
+            } finally {
+                try {
+                    await ZuckerBotSock.sendPresenceUpdate("paused", jid);
+                } catch {}
+            }
+        };
 
         // Corrige ACK de eventos <status> ausentes no Baileys rc14.
         ZuckerBotSock.ws.on('CB:status', async (node) => {
@@ -942,7 +967,46 @@ if (!info || !info.message || !info.key?.remoteJid) {
             });
         };
 
-        ZuckerBotSock.ev.on('connection.update', async (update) => {
+
+// PIX NOTIFICATION POLLER
+let pixNotificationTimer = null;
+let pixNotificationBusy = false;
+
+ZuckerBotSock.ev.on('connection.update', (update) => {
+  if (update.connection === 'open' && !pixNotificationTimer) {
+    pixNotificationTimer = setInterval(async () => {
+      if (pixNotificationBusy) return;
+      pixNotificationBusy = true;
+
+      try {
+        const notifications = await adminApi.pendingPixNotifications();
+
+        for (const item of notifications) {
+          const destination = String(item.destination || '').replace(/\D/g, '');
+          if (!destination || !item.id || !item.message) continue;
+
+          await ZuckerBotSock.sendMessage(
+            `${destination}@s.whatsapp.net`,
+            { text: item.message }
+          );
+
+          await adminApi.markPixNotificationSent(item.id);
+        }
+      } catch (error) {
+        console.error('[PIX NOTIFICATION]', error.message);
+      } finally {
+        pixNotificationBusy = false;
+      }
+    }, 7000);
+  }
+
+  if (update.connection === 'close' && pixNotificationTimer) {
+    clearInterval(pixNotificationTimer);
+    pixNotificationTimer = null;
+  }
+});
+
+ZuckerBotSock.ev.on('connection.update', async (update) => {
             const {
                 connection,
                 lastDisconnect,

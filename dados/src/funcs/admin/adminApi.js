@@ -135,6 +135,26 @@ function assertUserId(userId) {
   return id;
 }
 
+
+export async function createPixCharge(phone, plan, accounts, customerName, options = {}) {
+  return adminRequest("create_pix_charge", "POST", {
+    phone,
+    plan,
+    accounts,
+    customer_name: customerName,
+    allow_unlinked_account: options.allowUnlinkedAccount === true
+  });
+}
+
+export async function pendingPixNotifications() {
+  const result = await adminRequest("pix_pending_notifications", "GET");
+  return Array.isArray(result.notifications) ? result.notifications : [];
+}
+
+export async function markPixNotificationSent(id, recipient) {
+  return adminRequest("pix_mark_notification_sent", "POST", { id, recipient });
+}
+
 export async function setValidity(userId, days, type = "paid") {
   const id = assertUserId(userId);
   const daysNum = Math.floor(Number(days));
@@ -373,6 +393,9 @@ export default {
   listAccounts,
   listDevices,
   setValidity,
+  createPixCharge,
+  pendingPixNotifications,
+  markPixNotificationSent,
   suspendUser,
   unsuspendUser,
   deleteAccount,

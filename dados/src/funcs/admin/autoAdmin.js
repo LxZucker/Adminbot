@@ -28,10 +28,11 @@ const PENDING_PAYMENTS_PATH = path.resolve(
 const WELCOME_COOLDOWN_MS = 2 * 60 * 60 * 1000; // 2 horas
 const COMMAND_COOLDOWN_MS = 2000; // 2 segundos entre comandos
 const PIX_KEY = "13998070090";
-const SITE_URL = "https://zuckerbots-api.duckdns.org:28443";
+const SITE_URL = "https://zucker-bots.duckdns.org";
 const PRICE_7_DAYS = 13;
 const PRICE_30_DAYS = 30;
 const PRICE_VIP = 35;
+const pendingPurchaseAccounts = new Map();
 const MSG_PLANOS =
   `*🐲 PLANOS E ASSINATURAS 🐲*\n\n` +
   `⚔️ Escolha seu plano e tenha seu bot no WhatsApp!\n\n` +
@@ -48,7 +49,7 @@ const MSG_PLANOS =
   `Por só R$ 5 a mais, seu bot fica online 24h, mesmo se a internet cair, faltar energia ou o celular desligar.\n\n` +
   `*🔗 Bot funcionando sem parar!*\n\n` +
   `🐉 Escolha seu plano, aproveite o teste grátis e faça parte do ZuckerBots.\n` +
-  `*USE /participar PARA RECEBER AS INSTRUÇÕES*`;
+  `*USE /testar PARA RECEBER AS INSTRUÇÕES*`;
 
 const MSG_DUVIDAS =
   `*🐲 CENTRAL DE AJUDA 🐲*\n` +
@@ -363,8 +364,53 @@ function getDisplayName(info, socket) {
  * Processa mensagens privadas quando o auto está ligado.
  * Retorna true se a mensagem foi tratada (não deve seguir o fluxo normal de comandos do painel).
  */
+
+let pixWorkerTimer = null;
+let pixWorkerSocket = null;
+let pixWorkerBusy = false;
+
+function startPixWorker(socket) {
+  pixWorkerSocket = socket;
+  if (pixWorkerTimer) return;
+  pixWorkerTimer = setInterval(async () => {
+    if (pixWorkerBusy || !pixWorkerSocket) return;
+    pixWorkerBusy = true;
+    try {
+      const rows = await adminApi.pendingPixNotifications();
+      for (const n of rows) {
+        if (!n.owner_sent_at && n.destination) {
+          const owner = String(n.destination).replace(/\D/g, "");
+          if (owner.length >= 10) {
+            const claim = await adminApi.markPixNotificationSent(n.id, "owner");
+            if (claim?.claimed) {
+              await pixWorkerSocket.sendMessage(owner + "@s.whatsapp.net", { text: n.message });
+            }
+          }
+        }
+        if (!n.customer_sent_at && n.customer_phone) {
+          const customer = String(n.customer_phone).replace(/\D/g, "");
+          if (customer.length >= 10) {
+            const claim = await adminApi.markPixNotificationSent(n.id, "customer");
+            if (claim?.claimed) {
+              await pixWorkerSocket.sendMessage(customer + "@s.whatsapp.net", {
+                text: "Pagamento Pix confirmado! Seu pagamento foi aprovado pela Efi.\nPlano: " +
+                  n.plan + "\nValidade adicionada: " + n.days + " dias.\nObrigado por escolher ZuckerBots!"
+              });
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.error("[PIX WORKER]", e.message);
+    } finally {
+      pixWorkerBusy = false;
+    }
+  }, 15000);
+  if (pixWorkerTimer.unref) pixWorkerTimer.unref();
+}
+
 export async function processAdminAutoPV(socket, info, from, text, panel) {
-  if (!isAutoOn()) return false;
+  startPixWorker(socket);
   if (info.key.fromMe) return false;
   if (from.endsWith("@g.us")) return false;
 
@@ -378,15 +424,15 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
   const prefix = String(panel?.commandPrefix || "#").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // Aceita tanto o prefixo do site quanto / direto nos comandos especiais
   const isSpecialCommand =
-    /^(?:\/|\#)?(renovar|suporte|participar|planos|duvidas|dúvidas|admin|suspender|banir|clientes|desvincular|validade|autoon|autooff)\b/i.test(
-      lower
-    );
+    /^(?:\/|\#)?(renovar|suporte|testar|planos|duvidas|dúvidas|admin|suspender|banir|clientes|desvincular|validade|autoon|autooff|contratar(?:_semanal|_mensal|_vip)?|meu_nome|sim|n[aã]o)\b/i.test(lower);
+  const isPurchaseCommand =
+    /^(?:\/|\#)?(?:contratar(?:_semanal|_mensal|_vip)?|meu_nome|sim|n[aã]o)\b/i.test(lower);
 
-  // Cooldown de comando
-  if (isSpecialCommand && !canRunCommand(phone)) {
-    return true; // ignora spam
+  // Mantem o cooldown antigo, sem bloquear as etapas da contratacao.
+  if (isSpecialCommand && !isPurchaseCommand && !canRunCommand(phone)) {
+    return true;
   }
-  if (isSpecialCommand) setCommandCooldown(phone);
+  if (isSpecialCommand && !isPurchaseCommand) setCommandCooldown(phone);
 
   // === COMANDOS DO DONO (sempre, mesmo com auto off em teoria, mas aqui só quando auto on ou explicitamente) ===
   // Na verdade os comandos admin devem funcionar sempre para o dono; o index.js chama separado.
@@ -406,16 +452,19 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
 
   // --- Comandos especiais ---
 
-  // /Participar (não-cliente)
-  if (/^(?:\/|\#)?participar(?:\s|$)/i.test(body)) {
+  // /testar (não-cliente)
+  // /Testar - periodo gratuito de 24 horas
+  if (/^(?:\/|\#)?testar(?:\s|$)/i.test(body)) {
     await socket.sendMessage(from, {
       text:
-        `Para participar do projeto *ZuckerBots* acesse:\n\n` +
-        `${SITE_URL}\n\n` +
-        `Cadastre uma conta e aguarde a ativação. Assim que você se cadastrar eu recebo o aviso e finalizo o processo.`
+        "*Bem-vindo ao ZuckerBots!*\n\n" +
+        "Voce pode experimentar gratuitamente por *24 horas*!\n\n" +
+        "Acesse nosso site e faca seu cadastro:\n" +
+        "https://zuckerbots-api.duckdns.org:28443\n\n" +
+        "Assim que voce se cadastrar, eu recebo o aviso e finalizo o processo.\n\n" +
+        "Se quiser contratar direto, digite /contratar para ver os planos e valores!"
     });
 
-    // Notifica o dono
     try {
       const ownerJid = panel.ownerNumber
         ? `${String(panel.ownerNumber).replace(/\D/g, "")}@s.whatsapp.net`
@@ -424,15 +473,216 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
         const link = waMeLink(phone);
         await socket.sendMessage(ownerJid, {
           text:
-            `*Possível novo cliente*\n` +
+            `*Possivel novo cliente - teste gratis*\n` +
             `Nome: ${displayName}\n` +
-            `Número: ${phoneForLink(phone)}\n` +
+            `Numero: ${phoneForLink(phone)}\n` +
             (link ? `Chat: ${link}\n` : "") +
-            `Horário: ${new Date().toLocaleString("pt-BR")}`
+            `Horario: ${new Date().toLocaleString("pt-BR")}`
         });
       }
     } catch (e) {
       console.error("[AdminAuto] Falha ao notificar dono:", e.message);
+    }
+    return true;
+  }
+
+  // /contratar - inicio da contratacao direta
+  if (/^(?:\/|\#)?contratar(?:\s|$)/i.test(body)) {
+    await socket.sendMessage(from, {
+      text:
+        "*CONTRATAR ZUCKERBOTS*\n\n" +
+        "Para contratar, primeiro informe o nome de usuario da conta cadastrada no site:\n\n" +
+        "*/Meu_nome (nome da sua conta criada)*\n\n" +
+        "Vou localizar a conta e pedir sua confirmacao. Depois voce escolhe o plano:\n\n" +
+        "*/contratar_semanal* - 7 dias, R$ 13,00\n" +
+        "*/contratar_mensal* - 30 dias, R$ 30,00\n" +
+        "*/contratar_vip* - 30 dias com hospedagem VPS, R$ 35,00\n\n" +
+        "A cobranca sera Pix e a validade so sera liberada apos a confirmacao da Efi."
+    });
+    return true;
+  }
+
+  // /meu_nome - localizar conta pelo nome de usuario
+  if (/^(?:\/|\#)?meu_nome(?:\s|$)/i.test(body)) {
+    const accountName = body.replace(/^(?:\/|\#)?meu_nome\s*/i, "").trim();
+    if (!accountName) {
+      await socket.sendMessage(from, {
+        text: "Informe o usuario da conta. Exemplo: /meu_nome meuusuario"
+      });
+      return true;
+    }
+
+    try {
+      const account = await adminApi.findAccountByNameOrId(accountName);
+      if (!account || !(account.user_id || account.id)) {
+        await socket.sendMessage(from, {
+          text:
+            "Nao encontrei essa conta. Confira o nome de usuario ou faca seu cadastro primeiro:\n" +
+            "https://zuckerbots-api.duckdns.org:28443"
+        });
+        return true;
+      }
+
+      const selected = {
+        user_id: account.user_id || account.id,
+        name: account.account_name || account.username || accountName
+      };
+      pendingPurchaseAccounts.set(phone, {
+        account: selected,
+        createdAt: Date.now(),
+        confirmed: false
+      });
+
+      await socket.sendMessage(from, {
+        text:
+          "Encontrei a conta *" + selected.name + "*.\n\n" +
+          "Voce confirma que deseja contratar para essa conta?\n\n" +
+          "Digite */sim* para confirmar ou */nao* para cancelar."
+      });
+    } catch (error) {
+      console.error("[CONTRATAR] Busca de conta:", error.message);
+      await socket.sendMessage(from, {
+        text: "Nao consegui consultar a conta agora. Tente novamente em instantes."
+      });
+    }
+    return true;
+  }
+
+  // /sim - confirmar conta selecionada
+  if (/^(?:\/|\#)sim$/i.test(body.trim())) {
+    const pending = pendingPurchaseAccounts.get(phone);
+    if (!pending || Date.now() - pending.createdAt > 10 * 60 * 1000) {
+      pendingPurchaseAccounts.delete(phone);
+      await socket.sendMessage(from, {
+        text: "Sua selecao expirou ou nao existe. Comece novamente com /Meu_nome (nome da sua conta criada)."
+      });
+      return true;
+    }
+
+    pending.confirmed = true;
+    await socket.sendMessage(from, {
+      text:
+        "Conta *" + pending.account.name + "* confirmada!\n\n" +
+        "Agora escolha seu plano:\n" +
+        "*/contratar_semanal* - R$ 13,00\n" +
+        "*/contratar_mensal* - R$ 30,00\n" +
+        "*/contratar_vip* - R$ 35,00"
+    });
+    return true;
+  }
+
+  // /nao - cancelar selecao
+  if (/^(?:\/|\#)(?:nao|não)$/i.test(body.trim())) {
+    pendingPurchaseAccounts.delete(phone);
+    await socket.sendMessage(from, {
+      text: "Contratacao cancelada. Quando quiser, digite /contratar para comecar novamente."
+    });
+    return true;
+  }
+
+  // Escolha do plano da nova contratacao.
+  const purchasePlanMatch = body.match(/^(?:\/|\#)?contratar_(semanal|mensal|vip)(?:\s|$)/i);
+  if (purchasePlanMatch) {
+    const pending = pendingPurchaseAccounts.get(phone);
+    if (!pending || !pending.confirmed || Date.now() - pending.createdAt > 10 * 60 * 1000) {
+      pendingPurchaseAccounts.delete(phone);
+      await socket.sendMessage(from, {
+        text: "Antes de escolher o plano, informe a conta com /Meu_nome (nome da sua conta criada) e confirme com /sim."
+      });
+      return true;
+    }
+
+    const plan = {
+      semanal: "weekly",
+      mensal: "monthly",
+      vip: "hosted"
+    }[purchasePlanMatch[1].toLowerCase()];
+    const accounts = [pending.account];
+
+    try {
+      const result = await adminApi.createPixCharge(
+        phone,
+        plan,
+        accounts,
+        info.pushName || info.notifyName || "Nao identificado",
+        { allowUnlinkedAccount: true }
+      );
+      const payment = result.payment || {};
+
+      try {
+        const ownerDigits = String(panel?.ownerNumber || "").replace(/\D/g, "");
+        if (ownerDigits.length >= 10) {
+          await socket.sendMessage(ownerDigits + "@s.whatsapp.net", {
+            text:
+              "*PAGAMENTO PENDENTE - NOVA CONTRATACAO*\n\n" +
+              "Cliente: " + (info.pushName || info.notifyName || "Nao identificado") + "\n" +
+              "Numero: " + phone + "\n" +
+              "Conta: " + pending.account.name + "\n" +
+              "Valor: R$ " + Number(payment.amount).toFixed(2) + "\n" +
+              "Plano: " + payment.days + " dias\n" +
+              "Status: aguardando confirmacao da Efi."
+          });
+        }
+      } catch (notifyError) {
+        console.error("[CONTRATAR] Falha ao avisar dono:", notifyError.message);
+      }
+
+      const caption =
+        "*Cobranca Pix ZuckerBots*\n" +
+        "Conta: " + pending.account.name + "\n" +
+        "Valor: R$ " + Number(payment.amount).toFixed(2) + "\n" +
+        "Validade: " + payment.days + " dias\n\n" +
+        "Escaneie o QR Code ou copie o Pix abaixo.\n" +
+        "A validade sera liberada apos confirmacao da Efi.\n\n" +
+        "*COMO PAGAR PELO QR CODE:*\n" +
+        "1. Abra o aplicativo do seu banco.\n" +
+        "2. Entre em Pix e escolha Pagar com QR Code.\n" +
+        "3. Escaneie a imagem desta conversa.\n\n" +
+        "Nao use a camera normal do celular. A leitura deve ser feita dentro do aplicativo do banco.";
+
+      if (payment.image) {
+        await socket.sendMessage(from, {
+          image: Buffer.from(
+            String(payment.image)
+              .replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "")
+              .replace(/\s/g, ""),
+            "base64"
+          ),
+          caption
+        });
+      } else {
+        await socket.sendMessage(from, { text: caption });
+      }
+      if (payment.pix) {
+        const pixCode = String(payment.pix).trim();
+        const pixFile = path.join(__dirname, `codigo-pix-${Date.now()}-${Math.random().toString(36).slice(2)}.txt`);
+
+        try {
+          fs.writeFileSync(pixFile, pixCode, "utf8");
+          await socket.sendMessage(from, {
+            document: { url: pixFile },
+            mimetype: "text/plain",
+            fileName: "codigo-pix.txt",
+            caption:
+              "Codigo Pix em arquivo TXT.\\n\\n" +
+              "1. Abra o arquivo codigo-pix.txt.\\n" +
+              "2. Copie todo o codigo Pix.\\n" +
+              "3. Abra o aplicativo do seu banco.\\n" +
+              "4. Entre em Pix > Pix Copia e Cola.\\n" +
+              "5. Cole o codigo e confirme o pagamento."
+          });
+        } finally {
+          try { fs.unlinkSync(pixFile); } catch {}
+        }
+      }
+      pendingPurchaseAccounts.delete(phone);
+    } catch (error) {
+      console.error("[CONTRATAR PIX]", error.message);
+      await socket.sendMessage(from, {
+        text: error.status === 429
+          ? error.message
+          : "Nao consegui gerar sua cobranca Pix agora. Tente novamente em alguns minutos."
+      });
     }
     return true;
   }
@@ -501,147 +751,129 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
     return true;
   }
 
-  // /Renovar (só cliente)
+
+  // /Renovar com cobrança Pix Efí
   if (/^(?:\/|\#)?renovar(?:\s|$)/i.test(body)) {
     if (!isClient) {
       await socket.sendMessage(from, {
-        text: "Este comando é exclusivo para clientes do projeto ZuckerBots. Use /Participar para se cadastrar."
+        text: "Este comando é exclusivo para clientes ZuckerBots."
       });
       return true;
     }
 
+    const plan = hostedVip
+      ? "hosted"
+      : ((body.match(/(?:\/|\#)?renovar\s+(\d+)/i) || [])[1] === "7"
+        ? "weekly"
+        : ((body.match(/(?:\/|\#)?renovar\s+(\d+)/i) || [])[1] === "30"
+          ? "monthly" : null));
 
-    if (hostedVip) {
-      const pending = readJson(PENDING_PAYMENTS_PATH, {});
-      pending[phone] = {
-        days: 30,
-        price: PRICE_VIP,
-        accounts: clientAccounts.map(a => ({
-          user_id: a.user_id || a.id,
-          name: a.account_name || a.username
-        })),
-        requestedAt: new Date().toISOString()
-      };
-      writeJson(PENDING_PAYMENTS_PATH, pending);
+    if (!plan) {
       await socket.sendMessage(from, {
         text:
-          `Renovacao Mensal VIP - R$ ${PRICE_VIP},00\n` +
-          `VIP${hostedVip.vipId} - 30 dias de hospedagem.\n\n` +
-          `Chave Pix: *${PIX_KEY}*\n\n` +
-          `Apos o pagamento, envie o PDF do comprovante nesta conversa.\n` +
-          `O recebimento e o credito continuam automaticos.\n\n` +
-          `_Qualquer tentativa de burlar resulta em ban permanente._`
+          "*Renovação ZuckerBots por Pix*\n\n" +
+          "• 7 dias — *R$ 13,00*\n" +
+          "• 30 dias — *R$ 30,00*\n" +
+          (hostedVip ? "• Hospedagem VIP 30 dias — *R$ 35,00*\n" : "") +
+          "\nUse */renovar 7* ou */renovar 30*."
       });
       return true;
     }
 
-    // Formato: /Renovar 7  ou /Renovar 30
-    const daysMatch = body.match(/(?:\/|\#)?renovar\s+(\d+)/i);
-    const days = daysMatch ? Number(daysMatch[1]) : null;
-
-    if (days !== 7 && days !== 30) {
-      await socket.sendMessage(from, {
-        text:
-          `*Renovação de validade*\n\n` +
-          `Valores:\n` +
-          `• 7 dias (semanal) — *R$ ${PRICE_7_DAYS}*\n` +
-          `• 30 dias (mensal) — *R$ ${PRICE_30_DAYS}*\n\n` +
-          `Use:\n` +
-          `/Renovar 7\n` +
-          `ou\n` +
-          `/Renovar 30\n\n` +
-          `Depois envie o *PDF do comprovante* do Pix.`
-      });
-      return true;
-    }
-
-    const price = days === 7 ? PRICE_7_DAYS : PRICE_30_DAYS;
-    // Marca pendência de pagamento
-    const pending = readJson(PENDING_PAYMENTS_PATH, {});
-    pending[phone] = {
-      days,
-      price,
-      accounts: clientAccounts.map((a) => ({
+    try {
+      const accounts = clientAccounts.map(a => ({
         user_id: a.user_id || a.id,
         name: a.account_name || a.username
-      })),
-      requestedAt: new Date().toISOString()
-    };
-    writeJson(PENDING_PAYMENTS_PATH, pending);
+      }));
 
+      const result = await adminApi.createPixCharge(phone, plan, accounts, info.pushName || info.notifyName || "Nao identificado");
+      const payment = result.payment || {};
+      try {
+        const ownerDigits = String(panel?.ownerNumber || '').replace(/\D/g, '');
+        if (ownerDigits.length >= 10) {
+          await socket.sendMessage(ownerDigits + '@s.whatsapp.net', {
+            text:
+              '*PAGAMENTO PENDENTE - ZUCKERBOTS*\n\n' +
+              'Cliente: ' + (info.pushName || info.notifyName || 'Nao identificado') + '\n' +
+              'Numero: ' + phone + '\n' +
+              'Contas: ' + accounts.map(a => a.name || a.username || a.account_name).filter(Boolean).join(', ') + '\n' +
+              'Valor: R$ ' + Number(payment.amount).toFixed(2) + '\n' +
+              'Plano: ' + payment.days + ' dias\n' +
+              'Status: aguardando confirmacao da Efi.'
+          });
+        }
+      } catch (notifyError) {
+        console.error('[PIX] Falha ao avisar sobre cobranca:', notifyError.message);
+      }
+      const caption =
+        `*Cobrança Pix ZuckerBots*\n` +
+        `Valor: R$ ${Number(payment.amount).toFixed(2)}\n` +
+        `Validade: ${payment.days} dias\n\n` +
+        `Escaneie o QR Code ou copie o Pix abaixo.\n` +
+        `A validade será liberada após confirmação da Efí.\n\n` +
+        `*COMO PAGAR PELO QR CODE:*\n` +
+        `1. Abra o aplicativo do seu banco.\n` +
+        `2. Entre em Pix e escolha Pagar com QR Code.\n` +
+        `3. Escaneie a imagem desta conversa.\n\n` +
+        `Não use a câmera normal do celular. A leitura deve ser feita dentro do aplicativo do banco.`;
+
+      if (payment.image) {
+        await socket.sendMessage(from, {
+          image: Buffer.from(
+            String(payment.image)
+              .replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "")
+              .replace(/\s/g, ""),
+            "base64"
+          ),
+          caption
+        });
+      } else {
+        await socket.sendMessage(from, { text: caption });
+      }
+      if (payment.pix) {
+        const pixCode = String(payment.pix).trim();
+        const pixFile = path.join(__dirname, `codigo-pix-${Date.now()}-${Math.random().toString(36).slice(2)}.txt`);
+
+        try {
+          fs.writeFileSync(pixFile, pixCode, "utf8");
+          await socket.sendMessage(from, {
+            document: { url: pixFile },
+            mimetype: "text/plain",
+            fileName: "codigo-pix.txt",
+            caption:
+              "Codigo Pix em arquivo TXT.\\n\\n" +
+              "1. Abra o arquivo codigo-pix.txt.\\n" +
+              "2. Copie todo o codigo Pix.\\n" +
+              "3. Abra o aplicativo do seu banco.\\n" +
+              "4. Entre em Pix > Pix Copia e Cola.\\n" +
+              "5. Cole o codigo e confirme o pagamento."
+          });
+        } finally {
+          try { fs.unlinkSync(pixFile); } catch {}
+        }
+      }
+    } catch (error) {
+      console.error("[PIX RENOVAR]", error.message);
+      await socket.sendMessage(from, {
+        text: "Não consegui gerar sua cobrança Pix agora. Tente novamente em alguns minutos."
+      });
+    }
+    return true;
+  }
+
+  // Comprovantes não liberam validade: somente confirmação bancária da Efí.
+  const hasDocument =
+    info.message?.documentMessage ||
+    info.message?.documentWithCaptionMessage;
+
+  if (hasDocument) {
     await socket.sendMessage(from, {
-      text:
-        `Renovação de *${days} dias* — R$ ${price}\n\n` +
-        `Chave Pix (aleatória/celular):\n` +
-        `*${PIX_KEY}*\n\n` +
-        `Após o pagamento, envie o *PDF do comprovante* nesta conversa.\n` +
-        `Assim que o PDF chegar, a validade é creditada automaticamente.\n\n` +
-        `_Qualquer tentativa de burlar resulta em ban permanente._`
+      text: "O comprovante em PDF não libera mais a validade. Use /renovar para gerar um Pix e aguarde a confirmação automática da Efí."
     });
     return true;
   }
 
-  // Recebimento de PDF (comprovante) quando há pendência
-  const hasDocument =
-    info.message?.documentMessage ||
-    info.message?.documentWithCaptionMessage ||
-    (info.message?.messageContextInfo && false);
-
-  if (hasDocument || (info.message?.documentMessage)) {
-    const pending = readJson(PENDING_PAYMENTS_PATH, {});
-    const pend = pending[phone];
-    if (pend && pend.days) {
-      // Tenta adicionar validade em todas as contas do número
-      let successCount = 0;
-      const errors = [];
-      for (const acc of pend.accounts || []) {
-        try {
-          await adminApi.setValidity(acc.user_id, pend.days, "paid");
-          successCount++;
-        } catch (e) {
-          errors.push(`${acc.name || acc.user_id}: ${e.message}`);
-        }
-      }
-
-      delete pending[phone];
-      writeJson(PENDING_PAYMENTS_PATH, pending);
-
-      if (successCount > 0) {
-        await socket.sendMessage(from, {
-          text:
-            `Pagamento recebido! ✅\n` +
-            `Foram adicionados *${pend.days} dias* de validade em ${successCount} conta(s).\n` +
-            `Obrigado por continuar no projeto ZuckerBots.`
-        });
-        // Avisa o dono
-        try {
-          const ownerJid = panel.ownerNumber
-            ? `${String(panel.ownerNumber).replace(/\D/g, "")}@s.whatsapp.net`
-            : null;
-          if (ownerJid) {
-            const link = waMeLink(phone);
-            await socket.sendMessage(ownerJid, {
-              text:
-                `*Renovação automática*\n` +
-                `Número: ${phoneForLink(phone)}\n` +
-                (link ? `Chat: ${link}\n` : "") +
-                `Dias: ${pend.days}\n` +
-                `Contas atualizadas: ${successCount}\n` +
-                (errors.length ? `Erros: ${errors.join("; ")}` : "")
-            });
-          }
-        } catch {}
-      } else {
-        await socket.sendMessage(from, {
-          text:
-            `Recebi o comprovante, porém ocorreu um erro ao creditar a validade.\n` +
-            `O responsável já foi notificado. Erros: ${errors.join("; ") || "desconhecido"}`
-        });
-      }
-      return true;
-    }
-  }
-
+  if (!isAutoOn()) return false;
   // Mensagem de boas-vindas (apenas se passou o cooldown de 2h)
   if (!canSendWelcome(phone)) {
     // Já mandou recentemente; deixa o fluxo normal (comandos do painel) se houver
@@ -692,7 +924,7 @@ export async function processAdminAutoPV(socket, info, from, text, panel) {
       text:
         `Olá ${displayName}, vi que você ainda não participa do projeto ZuckerBots. Caso tenha interesse basta usar um desses comandos\n\n` +
         `/Planos\n` +
-        `/Participar\n` +
+        `/testar\n` +
         `/Duvidas\n` +
         `/Suporte ;(mensagem)`
     });
@@ -745,6 +977,11 @@ export async function processAdminCommands(socket, info, from, text, panel) {
         `*/desvincular* :nome\nForça a desconexão do bot da conta\n\n` +
         `*/validade* :nome ;dias\nAdiciona dias de validade\n\n` +
         `*/autoon* / */autooff*\nLiga/desliga o atendimento automático no PV\n\n` +
+        `*Comandos de venda*\n\n` +
+        `*/contratar* - mostra planos e instrucoes\n` +
+        `*/meu_nome* nome_da_conta - seleciona a conta\n` +
+        `*/sim* ou */nao* - confirma ou cancela\n` +
+        `*/contratar_semanal* / */contratar_mensal* / */contratar_vip*\nEscolhe o plano e gera o Pix\n\n` +
         `*Controle dos VIPs*\n\n` +
         `*/vips*\nLista todos os VIPs e seus estados\n\n` +
         `*/vipN*\nConsulta os detalhes de um VIP. Ex: /vip3\n\n` +
